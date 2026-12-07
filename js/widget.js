@@ -75,6 +75,23 @@ async function render({ model, el }) {
     });
   });
 
+  const updateZoom = () => {
+    const svgNode = widgetElem.querySelector("svg");
+    if (!svgNode) return;
+
+    const svg = d3.select(svgNode);
+    if (!model.get("enable_zoom")) {
+      svg.on(".zoom", null);
+    } else if (model.get("freeze_scroll")) {
+      // Keep drag panning while allowing the notebook to handle wheel events.
+      svg.on("wheel.zoom", null);
+    } else {
+      const behavior = d3graphvizInstance.zoomBehavior();
+      // Zoom may not have been initialized yet, e.g. during a batched model change.
+      if (behavior) svg.call(behavior);
+    }
+  };
+
   const renderGraph = (dotSource) => {
     // Directly return the promise from d3-graphviz render process
     return new Promise((resolve, reject) => { // Wrap in a promise that resolves on 'end'
@@ -94,16 +111,12 @@ async function render({ model, el }) {
             const svg = $(widgetElem).data("graphviz.svg");
             if (svg) {
               svg.setup();
-              // If zoom is disabled, remove zoom behavior completely
-              if (!zoomEnabled) {
-                // Remove zoom behavior from the SVG
-                d3.select(widgetElem.querySelector('svg')).on(".zoom", null);
-              }
               Logger.info(`Widget ${widgetId}: Setup successful`);
             } else {
               // This sometimes happens and I haven't been able to figure out why
               Logger.error(`Widget ${widgetId}: SVG initialization failed`);
             }
+            updateZoom();
             resolve(); // Resolve the promise when render finishes
           })
           .renderDot(dotSource)
@@ -169,22 +182,9 @@ async function render({ model, el }) {
     await renderGraph(model.get("dot_source"));
   });
 
-  model.on("change:freeze_scroll", async () => {
+  model.on("change:freeze_scroll", () => {
     Logger.debug(`Freeze scroll updated to: ${model.get("freeze_scroll")}`);
-    const freezeScroll = model.get("freeze_scroll");
-    const svg = d3.select(widgetElem.querySelector('svg'));
-    const zoomEnabled = model.get("enable_zoom");
-
-    if (freezeScroll) {
-      // Disable only scroll wheel zoom, but keep drag functionality
-      svg.on("wheel.zoom", null); // Disable scroll wheel zoom
-    } else {
-      // Re-enable zoom if not frozen and zoom is enabled
-      if (zoomEnabled) {
-        Logger.debug(`Re-enabling zoom`);
-        svg.call(d3graphvizInstance.zoomBehavior());
-      }
-    }
+    updateZoom();
   });
 
   model.on("msg:custom", (msg) => {
