@@ -1,7 +1,8 @@
 {
     "scripts": {
         "build": "esbuild js/widget.js --bundle --format=esm --outdir=src/graphviz_anywidget/static",
-        "dev": "esbuild js/widget.js --bundle --format=esm --outdir=src/graphviz_anywidget/static --sourcemap=inline --watch"
+        "dev": "esbuild js/widget.js --bundle --format=esm --outdir=src/graphviz_anywidget/static --sourcemap=inline --watch",
+        "test": "node --experimental-vm-modules --test tests/*.test.mjs"
     },
     "dependencies": {
         "d3": "7.9.0",
