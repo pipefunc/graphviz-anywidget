@@ -76,15 +76,19 @@ async function render({ model, el }) {
   });
 
   const updateZoom = () => {
-    const svg = d3.select(widgetElem.querySelector("svg"));
+    const svgNode = widgetElem.querySelector("svg");
+    if (!svgNode) return;
+
+    const svg = d3.select(svgNode);
     if (!model.get("enable_zoom")) {
       svg.on(".zoom", null);
+    } else if (model.get("freeze_scroll")) {
+      // Keep drag panning while allowing the notebook to handle wheel events.
+      svg.on("wheel.zoom", null);
     } else {
-      svg.call(d3graphvizInstance.zoomBehavior());
-      if (model.get("freeze_scroll")) {
-        // Keep drag panning while allowing the notebook to handle wheel events.
-        svg.on("wheel.zoom", null);
-      }
+      const behavior = d3graphvizInstance.zoomBehavior();
+      // Zoom may not have been initialized yet, e.g. during a batched model change.
+      if (behavior) svg.call(behavior);
     }
   };
 
@@ -107,12 +111,12 @@ async function render({ model, el }) {
             const svg = $(widgetElem).data("graphviz.svg");
             if (svg) {
               svg.setup();
-              updateZoom();
               Logger.info(`Widget ${widgetId}: Setup successful`);
             } else {
               // This sometimes happens and I haven't been able to figure out why
               Logger.error(`Widget ${widgetId}: SVG initialization failed`);
             }
+            updateZoom();
             resolve(); // Resolve the promise when render finishes
           })
           .renderDot(dotSource)
